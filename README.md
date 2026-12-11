@@ -9,7 +9,7 @@ Android control with a large touch target, and progress is announced.
 
 ## Install
 
-1. Download `elena-voice-1.0.apk` from the [Releases](../../releases) page.
+1. Download `elena-voice-1.0.1.apk` from the [Releases](../../releases) page.
 2. Open it on the phone and allow installing from this source when Android asks.
 3. Open Elena Voice. On first launch it offers to install the voice: a one time
    download of about 132 MB. Tap **Install now** and wait, or tap **Import** if
@@ -30,6 +30,28 @@ The APK is about 10 MB because it contains only the engine. The voice is not in
 the APK: it is downloaded into the app's private storage on first launch, at
 `files/voices/<voice folder>/`, so it can be replaced without rebuilding or
 reinstalling the app.
+
+## Names and custom words
+
+The Kokoro dictionary has no entry for a name like Elena or Yousef, and the engine
+skips words it cannot look up. The app therefore keeps its own short lexicon in
+`files/custom-words.txt`, inside app private storage, and hands both files to the
+engine (it accepts a comma separated list, later files win). It ships with Elena
+and Yousef in it.
+
+To add a name: Voice settings > Custom words > Add or change a word. Type the word
+and then how it sounds in ordinary letters, capital letters marking the stress:
+
+```
+yoo-SEF     ->  j u s ˈ ɛ f
+eh-LEH-na   ->  ɛ l ˈ ɛ n ə
+```
+
+The conversion is a rule of thumb, not a dictionary, and the whole list can be
+edited by hand as plain text if you would rather write the sounds yourself. The
+symbol set is the voice's own: `A` = day, `I` = my, `O` = go, `W` = how, `Y` = boy,
+`u` = you, `i` = see, plus `æ ɛ ɪ ɑ ʌ ʊ ə ɜ ɹ` and ordinary consonants, with `ˈ`
+marking the stressed vowel.
 
 ## Replacing the voice
 
@@ -80,10 +102,11 @@ AAR works too, it is just larger.
 
 ## Known limits
 
-* The Kokoro voice reads words it has in its dictionary. An unusual proper noun
-  or a made up word is skipped rather than guessed, and a sentence made only of
-  such words produces nothing. The app counts those sentences and says so when
-  it finishes reading.
+* A word in neither the voice's dictionary nor the custom words list is skipped
+  rather than guessed, and a sentence made only of such words produces nothing.
+  The app counts those sentences and says so when it finishes reading.
+* Audio is played at the model's own level, peak around 0.2 and RMS around 0.04,
+  with no extra gain, so nothing clips.
 * Only `arm64-v8a` is packaged, which covers every phone made since about 2015.
 * Sentence by sentence playback means the first sentence starts in about a
   second on a mid range phone, but a very long text takes a while to read

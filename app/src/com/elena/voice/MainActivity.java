@@ -10,9 +10,11 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.method.ScrollingMovementMethod;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -60,6 +62,7 @@ public class MainActivity extends Activity {
 
         engine = new TtsEngine();
         stopButton.setEnabled(false);
+        CustomWords.ensureDefaults(getFilesDir());
 
         speakButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -135,7 +138,7 @@ public class MainActivity extends Activity {
     private void loadVoice(final File voice) {
         busy = true;
         progressText.setText("Loading the voice, please wait...");
-        engine.loadAsync(voice, new TtsEngine.Listener() {
+        engine.loadAsync(voice, CustomWords.file(getFilesDir()), new TtsEngine.Listener() {
             @Override
             public void onReady(int sampleRate, VoiceConfig config) {
                 engine.setSpeaker(config.defaultSpeaker);
@@ -498,6 +501,7 @@ public class MainActivity extends Activity {
         final String[] items = {
                 "Download the voice again",
                 "Import a voice file",
+                "Custom words, for names",
                 "Voice details",
                 "Delete the installed voice"
         };
@@ -511,6 +515,8 @@ public class MainActivity extends Activity {
                 } else if (which == 1) {
                     pickZip();
                 } else if (which == 2) {
+                    showCustomWords();
+                } else if (which == 3) {
                     showVoiceDetails();
                 } else {
                     confirmDelete();
@@ -518,6 +524,100 @@ public class MainActivity extends Activity {
             }
         });
         b.show();
+    }
+
+    // ---------------------------------------------------------------- custom words
+
+    private void showCustomWords() {
+        final int n = CustomWords.count(getFilesDir());
+        final String[] items = {
+                "Add or change a word",
+                "Edit the whole list",
+                "Reset to the default names"
+        };
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle("Custom words");
+        b.setMessage(n + " word" + (n == 1 ? "" : "s") + " in the list. Elena speaks these instead of skipping them. Add a name, then write how it sounds in ordinary letters, for example yoo-SEF or eh-LEH-na. Capital letters mark the stressed part.");
+        b.setItems(items, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) {
+                if (which == 0) {
+                    addWordDialog();
+                } else if (which == 1) {
+                    editWordsDialog();
+                } else {
+                    CustomWords.write(getFilesDir(), "");
+                    CustomWords.ensureDefaults(getFilesDir());
+                    reloadVoice("The word list was reset.");
+                }
+            }
+        });
+        b.show();
+    }
+
+    private void addWordDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(48, 24, 48, 0);
+        final EditText word = new EditText(this);
+        word.setHint("Word, for example Yousef");
+        word.setTextSize(18);
+        word.setSingleLine(true);
+        final EditText sounds = new EditText(this);
+        sounds.setHint("How it sounds, for example yoo-SEF");
+        sounds.setTextSize(18);
+        sounds.setSingleLine(true);
+        box.addView(word);
+        box.addView(sounds);
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle("Add a word");
+        b.setView(box);
+        b.setPositiveButton("Save", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int w) {
+                String line = CustomWords.put(getFilesDir(), word.getText().toString(), sounds.getText().toString());
+                if (line == null) {
+                    progressText.setText("That word could not be added. Type the word and how it sounds.");
+                } else {
+                    reloadVoice("Added " + word.getText().toString().trim() + ". It is now " + line + ".");
+                }
+            }
+        });
+        b.setNegativeButton("Cancel", null);
+        b.show();
+    }
+
+    private void editWordsDialog() {
+        final EditText ed = new EditText(this);
+        ed.setText(CustomWords.read(getFilesDir()));
+        ed.setTextSize(17);
+        ed.setMinLines(8);
+        ed.setGravity(Gravity.TOP | Gravity.START);
+        ScrollView sv = new ScrollView(this);
+        sv.setPadding(48, 24, 48, 0);
+        sv.addView(ed);
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle("Word list");
+        b.setMessage("One word per line: the word, then the sounds, separated by spaces.");
+        b.setView(sv);
+        b.setPositiveButton("Save", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int w) {
+                CustomWords.write(getFilesDir(), ed.getText().toString());
+                reloadVoice("Word list saved.");
+            }
+        });
+        b.setNegativeButton("Cancel", null);
+        b.show();
+    }
+
+    private void reloadVoice(String message) {
+        progressText.setText(message);
+        engine.release();
+        File voice = VoiceStore.current(getFilesDir());
+        if (voice != null) {
+            loadVoice(voice);
+        }
     }
 
     private void showVoiceDetails() {
@@ -581,8 +681,10 @@ public class MainActivity extends Activity {
         sb.append("You can also add a file called voice.json to that folder to describe the voice. For example:\n");
         sb.append("{\"engine\":\"matcha\",\"acousticModel\":\"model.onnx\",\"vocoder\":\"vocoder.onnx\",\"tokens\":\"tokens.txt\",\"lexicon\":\"lexicon.txt\",\"displayName\":\"Elena Matcha\"}\n\n");
         sb.append("If voice.json is missing, the app works it out from the file names.\n\n");
+        sb.append("Custom words\n\n");
+        sb.append("Elena only says words that are in her dictionary. Names like Elena and Yousef are not, so the app keeps its own short list and speaks them from there. Open Voice settings, then Custom words, to add a name: type the word and then how it sounds in ordinary letters, like yoo-SEF or eh-LEH-na. Capital letters mark the stressed part. The list is a plain text file in the app's storage, and you can edit the whole thing by hand if you prefer.\n\n");
         sb.append("Known limit\n\n");
-        sb.append("The Kokoro voice reads words it knows from its dictionary. A very unusual name or a made up word may be skipped, and the app tells you when that happens.");
+        sb.append("A word that is in neither list is skipped, and the app tells you how many sentences could not be read at all.");
         showTextDialog("Help", sb.toString());
     }
 

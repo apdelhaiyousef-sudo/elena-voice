@@ -1,58 +1,54 @@
 #!/bin/bash
-# Builds Elena Voice with the Android command line tools only (no Gradle).
-#
-# Needs:
-#   JDK 17
-#   Android build-tools 34.0.0 and platform android-34
-#   the sherpa-onnx 2.0.4 static-link-onnxruntime AAR, unzipped
-#   kotlin-stdlib (the sherpa-onnx API is Kotlin and needs Intrinsics at runtime)
-#
-# Example:
-#   export ANDROID_SDK_ROOT=$HOME/android-sdk
-#   export SHERPA_AAR_DIR=$HOME/sherpa-onnx-static-2.0.4
-#   export KOTLIN_STDLIB_JAR=$HOME/kotlin-stdlib-1.9.24.jar
-#   ./build.sh
 set -e
-SDK=${ANDROID_SDK_ROOT:?set ANDROID_SDK_ROOT}
-SHERPA=${SHERPA_AAR_DIR:?set SHERPA_AAR_DIR to the unzipped AAR}
-KOTLIN=${KOTLIN_STDLIB_JAR:?set KOTLIN_STDLIB_JAR}
-BT=$SDK/build-tools/34.0.0
-AJAR=$SDK/platforms/android-34/android.jar
-HERE=$(cd "$(dirname "$0")" && pwd)
-APP=$HERE/app
-OUT=$HERE/build
-KS=${KEYSTORE:-$HERE/keys/elena-release.jks}
-KS_PASS=${KEYSTORE_PASS:-elena-voice-2026}
-ABI=${ABI:-arm64-v8a}
+export JAVA_HOME=/downloads/elena/sdk/jdk
+export PATH=$JAVA_HOME/bin:$PATH
+BT=/downloads/elena/sdk/build-tools/34.0.0
+AJAR=/downloads/elena/sdk/platforms/android-34/android.jar
+APP=/downloads/elena/app
+OUT=/downloads/elena/build
+AAR=${AAR:-/tmp/stat}
+KS=/downloads/elena/keys/elena-release.jks
+KS_PASS=elena-voice-2026
+rm -rf $OUT; mkdir -p $OUT/gen $OUT/classes $OUT/dex $OUT/stage/lib/arm64-v8a
 
-rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/stage/lib/$ABI"
+echo "--- aapt2 compile"
+$BT/aapt2 compile --dir $APP/res -o $OUT/res.zip
+echo "--- aapt2 link"
+$BT/aapt2 link -o $OUT/base.apk -I $AJAR --manifest $APP/AndroidManifest.xml \
+  --java $OUT/gen --min-sdk-version 24 --target-sdk-version 34 \
+  --version-code 2 --version-name 1.0.1 $OUT/res.zip
 
-"$BT/aapt2" compile --dir "$APP/res" -o "$OUT/res.zip"
-"$BT/aapt2" link -o "$OUT/base.apk" -I "$AJAR" --manifest "$APP/AndroidManifest.xml" \
-  --java "$OUT/gen" --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 1 --version-name 1.0 "$OUT/res.zip"
+echo "--- javac"
+javac -nowarn -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath $AJAR \
+  -classpath "$AJAR:$AAR/classes.jar:/downloads/elena/dl/kotlin-stdlib.jar" \
+  -d $OUT/classes $(find $OUT/gen -name '*.java') $(find $APP/java -name '*.java') 2>&1 | grep -v 'bootstrap class path' || true
+test -f $OUT/classes/com/elena/voice/MainActivity.class
 
-javac -nowarn -source 1.8 -target 1.8 -bootclasspath "$AJAR" \
-  -classpath "$AJAR:$SHERPA/classes.jar:$KOTLIN" -d "$OUT/classes" \
-  $(find "$OUT/gen" -name '*.java') $(find "$APP/src" -name '*.java')
+echo "--- d8"
+$BT/d8 --lib $AJAR --min-api 24 --output $OUT/dex \
+  $(find $OUT/classes -name '*.class') /downloads/elena/dl/kotlin-stdlib.jar $AAR/classes.jar 2>&1 | tail -5
+ls -l $OUT/dex
 
-"$BT/d8" --lib "$AJAR" --min-api 24 --output "$OUT/dex" \
-  $(find "$OUT/classes" -name '*.class') "$KOTLIN" "$SHERPA/classes.jar"
+echo "--- package"
+cp $OUT/base.apk $OUT/app.apk
+cp $OUT/dex/classes.dex $OUT/stage/classes.dex
+cp $AAR/jni/arm64-v8a/*.so $OUT/stage/lib/arm64-v8a/
+(cd $OUT/stage && zip -q -r -X $OUT/app.apk classes.dex lib)
 
-cp "$OUT/base.apk" "$OUT/app.apk"
-cp "$OUT/dex/classes.dex" "$OUT/stage/classes.dex"
-cp "$SHERPA/jni/$ABI/"*.so "$OUT/stage/lib/$ABI/"
-(cd "$OUT/stage" && zip -q -r -X "$OUT/app.apk" classes.dex lib)
+echo "--- zipalign"
+$BT/zipalign -f -p 4 $OUT/app.apk $OUT/app-aligned.apk
 
-"$BT/zipalign" -f -p 4 "$OUT/app.apk" "$OUT/app-aligned.apk"
-
-mkdir -p "$(dirname "$KS")"
-if [ ! -f "$KS" ]; then
-  keytool -genkeypair -keystore "$KS" -alias elena -keyalg RSA -keysize 2048 -validity 10950 \
-    -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Elena Voice, O=Elena Voice, C=EG"
+echo "--- keystore"
+mkdir -p /downloads/elena/keys
+if [ ! -f $KS ]; then
+  keytool -genkeypair -keystore $KS -alias elena -keyalg RSA -keysize 2048 -validity 10950 \
+    -storepass $KS_PASS -keypass $KS_PASS -dname "CN=Elena Voice, O=Elena Voice, C=EG" 2>&1 | tail -2
 fi
 
-"$BT/apksigner" sign --ks "$KS" --ks-key-alias elena --ks-pass pass:"$KS_PASS" --key-pass pass:"$KS_PASS" \
-  --out "$HERE/elena-voice-1.0.apk" "$OUT/app-aligned.apk"
-"$BT/apksigner" verify --print-certs "$HERE/elena-voice-1.0.apk"
-ls -l "$HERE/elena-voice-1.0.apk"
+echo "--- sign"
+$BT/apksigner sign --ks $KS --ks-key-alias elena --ks-pass pass:$KS_PASS --key-pass pass:$KS_PASS \
+  --v1-signing-enabled true --v2-signing-enabled true \
+  --out /downloads/elena/elena-voice-1.0.1.apk $OUT/app-aligned.apk
+echo "--- verify"
+$BT/apksigner verify --print-certs /downloads/elena/elena-voice-1.0.1.apk | head -6
+ls -l /downloads/elena/elena-voice-1.0.1.apk
