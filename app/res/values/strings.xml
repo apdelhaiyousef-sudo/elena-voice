@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Elena Voice</string>
+    <string name="text_label">Text to read</string>
+    <string name="input_hint">Type or paste text here</string>
+    <string name="speak">Speak</string>
+    <string name="stop">Stop</string>
+    <string name="voice_settings">Voice settings</string>
+    <string name="help">Help</string>
+</resources>

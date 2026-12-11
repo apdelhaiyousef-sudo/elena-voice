@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="@color/bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/app_name"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            android:textColor="@color/primary"
+            android:paddingBottom="4dp" />
+
+        <TextView
+            android:id="@+id/voice_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="17sp"
+            android:text="Checking voice..."
+            android:accessibilityLiveRegion="polite"
+            android:paddingBottom="8dp" />
+
+        <TextView
+            android:id="@+id/text_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/text_label"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:labelFor="@+id/input"
+            android:paddingBottom="4dp" />
+
+        <EditText
+            android:id="@+id/input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minLines="5"
+            android:gravity="top|start"
+            android:hint="@string/input_hint"
+            android:textSize="20sp"
+            android:inputType="textMultiLine|textCapSentences"
+            android:padding="12dp"
+            android:importantForAutofill="no" />
+
+        <Button
+            android:id="@+id/speak"
+            style="@style/BigButton"
+            android:text="@string/speak"
+            android:contentDescription="Speak the text in the text box" />
+
+        <Button
+            android:id="@+id/stop"
+            style="@style/BigButton"
+            android:text="@string/stop"
+            android:enabled="false"
+            android:contentDescription="Stop speaking" />
+
+        <TextView
+            android:id="@+id/progress_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="17sp"
+            android:accessibilityLiveRegion="polite"
+            android:paddingTop="12dp" />
+
+        <ProgressBar
+            android:id="@+id/progress_bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:max="100"
+            android:progress="0"
+            android:visibility="gone"
+            android:importantForAccessibility="no" />
+
+        <Button
+            android:id="@+id/voice_button"
+            style="@style/BigButton"
+            android:layout_marginTop="20dp"
+            android:text="@string/voice_settings"
+            android:contentDescription="Voice settings. Install, replace or check the voice." />
+
+        <Button
+            android:id="@+id/help_button"
+            style="@style/BigButton"
+            android:text="@string/help"
+            android:contentDescription="Help and instructions" />
+
+    </LinearLayout>
+</ScrollView>
